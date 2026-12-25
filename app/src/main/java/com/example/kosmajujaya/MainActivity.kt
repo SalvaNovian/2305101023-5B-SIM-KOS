@@ -1,6 +1,6 @@
-
 package com.example.kosmajujaya
-
+import androidx.compose.ui.platform.LocalContext
+import com.example.kosmajujaya.data.AppDatabase
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,33 +24,296 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import java.text.SimpleDateFormat
+import java.text.NumberFormat
+import java.util.Date
+import java.util.Locale
+import java.util.Calendar
+import kotlinx.coroutines.flow.combine
+import android.content.Context
 private val Blue = Color(0xFF1769E8)
 private val DarkBlue = Color(0xFF12346B)
 private val Background = Color(0xFFF5F8FF)
 
+
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         setContent {
+
             MaterialTheme(
                 colorScheme = lightColorScheme(
                     primary = Blue,
                     background = Background
                 )
             ) {
-                DashboardScreen()
+
+                var halamanAktif by remember {
+                    mutableStateOf("dashboard")
+                }
+
+                var tampilKonfirmasiKeluar by remember {
+                    mutableStateOf(false)
+                }
+
+                BackHandler(
+                    enabled = !tampilKonfirmasiKeluar
+                ) {
+                    if (halamanAktif != "dashboard") {
+                        halamanAktif = "dashboard"
+                    } else {
+                        tampilKonfirmasiKeluar = true
+                    }
+                }
+
+                if (tampilKonfirmasiKeluar) {
+
+                    AlertDialog(
+                        onDismissRequest = {
+                            tampilKonfirmasiKeluar = false
+                        },
+
+                        title = {
+                            Text(
+                                "Keluar Aplikasi",
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+
+                        text = {
+                            Text(
+                                "Apakah kamu yakin ingin keluar dari aplikasi?"
+                            )
+                        },
+
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    tampilKonfirmasiKeluar = false
+                                    this@MainActivity.finish()
+                                }
+                            ) {
+                                Text("Keluar")
+                            }
+                        },
+
+                        dismissButton = {
+                            TextButton(
+                                onClick = {
+                                    tampilKonfirmasiKeluar = false
+                                }
+                            ) {
+                                Text("Batal")
+                            }
+                        }
+                    )
+                }
+
+                when (halamanAktif) {
+
+                    "kamar" -> {
+                        ManajemenKamarScreen(
+                            onKembali = {
+                                halamanAktif = "dashboard"
+                            }
+                        )
+                    }
+
+                    "penghuni" -> {
+                        ManajemenPenghuniScreen(
+                            onKembali = {
+                                halamanAktif = "dashboard"
+                            }
+                        )
+                    }
+
+                    "pembayaran" -> {
+                        PembayaranSewaScreen(
+                            onKembali = {
+                                halamanAktif = "dashboard"
+                            }
+                        )
+                    }
+
+                    "pengeluaran" -> {
+                        PengeluaranOperasionalScreen(
+                            onKembali = {
+                                halamanAktif = "dashboard"
+                            }
+                        )
+                    }
+
+                    "laporan" -> {
+                        LaporanKeuanganScreen(
+                            onKembali = {
+                                halamanAktif = "dashboard"
+                            }
+                        )
+                    }
+
+                    "pencarian" -> {
+                        PencarianDataScreen(
+                            onKembali = {
+                                halamanAktif = "dashboard"
+                            }
+                        )
+                    }
+
+                    "riwayat" -> {
+                        RiwayatScreen(
+                            onKembali = {
+                                halamanAktif = "dashboard"
+                            },
+                            onBukaPengaturan = {
+                                halamanAktif = "pengaturan"
+                            }
+                        )
+                    }
+
+                    "pengaturan" -> {
+                        PengaturanScreen(
+                            onKembali = {
+                                halamanAktif = "dashboard"
+                            },
+                            onBukaRiwayat = {
+                                halamanAktif = "riwayat"
+                            }
+                        )
+                    }
+
+                    else -> {
+                        DashboardScreen(
+                            onBukaKamar = {
+                                halamanAktif = "kamar"
+                            },
+                            onBukaPenghuni = {
+                                halamanAktif = "penghuni"
+                            },
+                            onBukaPembayaran = {
+                                halamanAktif = "pembayaran"
+                            },
+                            onBukaPengeluaran = {
+                                halamanAktif = "pengeluaran"
+                            },
+                            onBukaLaporan = {
+                                halamanAktif = "laporan"
+                            },
+                            onBukaPencarian = {
+                                halamanAktif = "pencarian"
+                            },
+                            onBukaRiwayat = {
+                                halamanAktif = "riwayat"
+                            },
+                            onBukaPengaturan = {
+                                halamanAktif = "pengaturan"
+                            }
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-fun DashboardScreen() {
+fun DashboardScreen(
+    onBukaKamar: () -> Unit,
+    onBukaPenghuni: () -> Unit,
+    onBukaPembayaran: () -> Unit,
+    onBukaPengeluaran: () -> Unit,
+    onBukaLaporan: () -> Unit,
+    onBukaPencarian: () -> Unit,
+    onBukaRiwayat: () -> Unit,
+    onBukaPengaturan: () -> Unit
+) {
+    val context = LocalContext.current
+
+    val preferences = remember(context) {
+        context.getSharedPreferences(
+            "pengaturan_kos",
+            Context.MODE_PRIVATE
+        )
+    }
+
+    val namaKos = preferences.getString(
+        "nama_kos",
+        "Kos Maju Jaya"
+    ) ?: "Kos Maju Jaya"
+
+    val namaPemilik = preferences.getString(
+        "nama_pemilik",
+        "Pemilik Kos"
+    ) ?: "Pemilik Kos"
+
+    val kamarDao = remember(context) {
+        AppDatabase.getDatabase(context).kamarDao()
+    }
+
+    val kamarFlow = remember(kamarDao) {
+        kamarDao.getSemuaKamar()
+    }
+
+    val daftarKamar by kamarFlow.collectAsState(
+        initial = emptyList()
+    )
+
+    val penghuniDao = remember(context) {
+        AppDatabase.getDatabase(context).penghuniDao()
+    }
+
+    val penghuniFlow = remember(penghuniDao) {
+        penghuniDao.getSemuaPenghuni()
+    }
+
+    val daftarPenghuni by penghuniFlow.collectAsState(
+        initial = emptyList()
+    )
+
+    val pembayaranDao = remember(context) {
+        AppDatabase.getDatabase(context).pembayaranDao()
+    }
+
+    val bulanSekarang = SimpleDateFormat(
+        "yyyy-MM",
+        Locale.US
+    ).format(Date())
+
+    val pemasukanFlow = remember(pembayaranDao, bulanSekarang) {
+        pembayaranDao.getTotalPemasukanBulanan(bulanSekarang)
+    }
+
+    val totalPemasukan by pemasukanFlow.collectAsState(
+        initial = 0L
+    )
+
+    val pengeluaranDao = remember(context) {
+        AppDatabase.getDatabase(context).pengeluaranDao()
+    }
+
+    val pengeluaranFlow = remember(pengeluaranDao, bulanSekarang) {
+        pengeluaranDao.getTotalPengeluaranBulanan(bulanSekarang)
+    }
+
+    val totalPengeluaran by pengeluaranFlow.collectAsState(
+        initial = 0L
+    )
     Scaffold(
         containerColor = Background,
-        bottomBar = { BottomNavigation() }
+        bottomBar = {
+            BottomNavigation(
+                halamanAktif = "dashboard",
+                onBukaDashboard = {},
+                onBukaRiwayat = onBukaRiwayat,
+                onBukaPengaturan = onBukaPengaturan
+            )
+        }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -57,9 +321,13 @@ fun DashboardScreen() {
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
         ) {
-            HeaderDashboard()
+            HeaderDashboard(
+                namaKos = namaKos
+            )
 
-            WelcomeSection()
+            WelcomeSection(
+                namaPemilik = namaPemilik
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -71,31 +339,42 @@ fun DashboardScreen() {
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     StatCard(
-                        "🛏️", "6", "Total Kamar",
-                        Color(0xFFE2ECFF), Modifier.weight(1f)
+                        "🛏️",
+                        daftarKamar.size.toString(),
+                        "Total Kamar",
+                        Color(0xFFE2ECFF),
+                        Modifier.weight(1f)
                     )
                     StatCard(
-                        "🚪", "4", "Kamar Terisi",
-                        Color(0xFFE0F5E9), Modifier.weight(1f)
+                        "🚪",
+                        daftarKamar.count { it.status == "Terisi" }.toString(),
+                        "Kamar Terisi",
+                        Color(0xFFE0F5E9),
+                        Modifier.weight(1f)
                     )
+
                 }
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     StatCard(
-                        "🏠", "2", "Kamar Kosong",
-                        Color(0xFFFFEBDD), Modifier.weight(1f)
+                        "🏠",
+                        daftarKamar.count { it.status == "Kosong" }.toString(),
+                        "Kamar Kosong",
+                        Color(0xFFFFEBDD),
+                        Modifier.weight(1f)
                     )
                     StatCard(
-                        "👥", "4", "Jumlah Penghuni",
-                        Color(0xFFECE5FF), Modifier.weight(1f)
+                        "👥",
+                        daftarPenghuni.size.toString(),
+                        "Jumlah Penghuni",
+                        Color(0xFFECE5FF),
+                        Modifier.weight(1f)
                     )
                 }
             }
-
             Spacer(modifier = Modifier.height(14.dp))
-
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -108,7 +387,10 @@ fun DashboardScreen() {
                         .weight(1f)
                         .height(290.dp)
                 ) {
-                    FinanceSection()
+                    FinanceSection(
+                        pemasukan = totalPemasukan,
+                        pengeluaran = totalPengeluaran
+                    )
                 }
 
                 Box(
@@ -121,8 +403,14 @@ fun DashboardScreen() {
             }
 
             Spacer(modifier = Modifier.height(18.dp))
-
-            MenuSection()
+            MenuSection(
+                onBukaKamar = onBukaKamar,
+                onBukaPenghuni = onBukaPenghuni,
+                onBukaPembayaran = onBukaPembayaran,
+                onBukaPengeluaran = onBukaPengeluaran,
+                onBukaLaporan = onBukaLaporan,
+                onBukaPencarian = onBukaPencarian
+            )
 
             Spacer(modifier = Modifier.height(20.dp))
         }
@@ -130,7 +418,9 @@ fun DashboardScreen() {
 }
 
 @Composable
-fun HeaderDashboard() {
+fun HeaderDashboard(
+    namaKos: String
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -149,7 +439,7 @@ fun HeaderDashboard() {
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                "Manajemen Kos",
+                text = namaKos,
                 color = Color.White,
                 fontSize = 21.sp,
                 fontWeight = FontWeight.Bold
@@ -167,7 +457,14 @@ fun HeaderDashboard() {
 }
 
 @Composable
-fun WelcomeSection() {
+fun WelcomeSection(
+    namaPemilik: String
+) {
+
+    val tanggalHariIni = SimpleDateFormat(
+        "EEEE, dd MMMM yyyy",
+        Locale.forLanguageTag("id-ID")
+    ).format(Date())
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -184,7 +481,7 @@ fun WelcomeSection() {
             )
 
             Text(
-                "Pemilik Kos!",
+                text = "$namaPemilik!",
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = DarkBlue
@@ -193,7 +490,7 @@ fun WelcomeSection() {
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                "📅 Senin, 16 November 2026",
+                text = "📅 $tanggalHariIni",
                 fontSize = 11.sp,
                 color = Color.Gray
             )
@@ -247,7 +544,17 @@ fun StatCard(
 }
 
 @Composable
-fun FinanceSection() {
+fun FinanceSection(
+    pemasukan: Long,
+    pengeluaran: Long
+) {
+
+    val selisih = pemasukan - pengeluaran
+    val formatRupiah = remember {
+        NumberFormat.getNumberInstance(
+            Locale.forLanguageTag("id-ID")
+        )
+    }
     Card(
         modifier = Modifier.fillMaxSize(),
         shape = RoundedCornerShape(20.dp),
@@ -270,7 +577,7 @@ fun FinanceSection() {
 
             FinanceItem(
                 "Pemasukan",
-                "Rp 3.500.000",
+                "Rp ${formatRupiah.format(pemasukan)}",
                 Blue
             )
 
@@ -278,7 +585,7 @@ fun FinanceSection() {
 
             FinanceItem(
                 "Pengeluaran",
-                "Rp 750.000",
+                "Rp ${formatRupiah.format(pengeluaran)}",
                 Color(0xFFFF8A24)
             )
 
@@ -289,8 +596,11 @@ fun FinanceSection() {
 
             FinanceItem(
                 "Selisih",
-                "Rp 2.750.000",
-                Color(0xFF15965B)
+                "Rp ${formatRupiah.format(selisih)}",
+                if (selisih < 0)
+                    Color(0xFFDC2626)
+                else
+                    Color(0xFF15965B)
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -327,7 +637,14 @@ fun FinanceItem(
 }
 
 @Composable
-fun MenuSection() {
+fun MenuSection(
+    onBukaKamar: () -> Unit,
+    onBukaPenghuni: () -> Unit,
+    onBukaPembayaran: () -> Unit,
+    onBukaPengeluaran: () -> Unit,
+    onBukaLaporan: () -> Unit,
+    onBukaPencarian: () -> Unit
+) {
     Column(
         modifier = Modifier.padding(horizontal = 16.dp)
     ) {
@@ -361,6 +678,7 @@ fun MenuSection() {
             "🔍" to "Pencarian\nData"
         )
 
+
         menus.chunked(3).forEach { rowMenus ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -370,11 +688,37 @@ fun MenuSection() {
                     MenuCard(
                         icon = menu.first,
                         title = menu.second,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            when (menu.second) {
+                                "Manajemen\nKamar" -> {
+                                    onBukaKamar()
+                                }
+
+                                "Manajemen\nPenghuni" -> {
+                                    onBukaPenghuni()
+                                }
+
+                                "Pembayaran\nSewa" -> {
+                                    onBukaPembayaran()
+                                }
+
+                                "Pengeluaran\nOperasional" -> {
+                                    onBukaPengeluaran()
+                                }
+
+                                "Laporan\nKeuangan" -> {
+                                    onBukaLaporan()
+                                }
+
+                                "Pencarian\nData" -> {
+                                    onBukaPencarian()
+                                }
+                            }
+                        }
                     )
                 }
             }
-
             Spacer(modifier = Modifier.height(10.dp))
         }
     }
@@ -384,12 +728,14 @@ fun MenuSection() {
 fun MenuCard(
     icon: String,
     title: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {}
 ) {
+
     Card(
         modifier = modifier
             .height(100.dp)
-            .clickable { },
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = Color.White
@@ -417,42 +763,132 @@ fun MenuCard(
         }
     }
 }
-
 @Composable
-fun BottomNavigation() {
+fun BottomNavigation(
+    halamanAktif: String,
+    onBukaDashboard: () -> Unit,
+    onBukaRiwayat: () -> Unit,
+    onBukaPengaturan: () -> Unit
+) {
+
     NavigationBar(
         containerColor = Color.White
     ) {
+
         NavigationBarItem(
-            selected = true,
-            onClick = { },
-            icon = { Text("⌂", fontSize = 25.sp) },
-            label = { Text("Dashboard") }
+            selected = halamanAktif == "dashboard",
+            onClick = onBukaDashboard,
+            icon = {
+                Text("⌂", fontSize = 25.sp)
+            },
+            label = {
+                Text("Dashboard")
+            }
         )
 
         NavigationBarItem(
-            selected = false,
-            onClick = { },
-            icon = { Text("▥", fontSize = 23.sp) },
-            label = { Text("Riwayat") }
+            selected = halamanAktif == "riwayat",
+            onClick = onBukaRiwayat,
+            icon = {
+                Text("▥", fontSize = 23.sp)
+            },
+            label = {
+                Text("Riwayat")
+            }
         )
 
         NavigationBarItem(
-            selected = false,
-            onClick = { },
-            icon = { Text("⚙", fontSize = 23.sp) },
-            label = { Text("Pengaturan") }
+            selected = halamanAktif == "pengaturan",
+            onClick = onBukaPengaturan,
+            icon = {
+                Text("⚙", fontSize = 23.sp)
+            },
+            label = {
+                Text("Pengaturan")
+            }
         )
-        }
-
     }
-
+}
 @Composable
 fun FinanceChartSection() {
-    val months = listOf("Jun", "Jul", "Agu", "Sep", "Okt", "Nov")
 
-    val incomes = listOf(3.2f, 3.5f, 3.8f, 3.4f, 4.1f, 3.5f)
-    val expenses = listOf(0.8f, 1.1f, 0.9f, 1.2f, 1.0f, 0.75f)
+    val context = LocalContext.current
+
+    val pembayaranDao = remember(context) {
+        AppDatabase.getDatabase(context).pembayaranDao()
+    }
+
+    val pengeluaranDao = remember(context) {
+        AppDatabase.getDatabase(context).pengeluaranDao()
+    }
+
+    val bulanSekarang = SimpleDateFormat(
+        "yyyy-MM",
+        Locale.US
+    ).format(Date())
+
+    val daftarBulan = remember(bulanSekarang) {
+
+        (5 downTo 0).map { jarak ->
+
+            val kalender = Calendar.getInstance().apply {
+                set(Calendar.DAY_OF_MONTH, 1)
+                add(Calendar.MONTH, -jarak)
+            }
+
+            val kodeBulan = SimpleDateFormat(
+                "yyyy-MM",
+                Locale.US
+            ).format(kalender.time)
+
+            val namaBulan = SimpleDateFormat(
+                "MMM",
+                Locale.forLanguageTag("id-ID")
+            ).format(kalender.time)
+
+            kodeBulan to namaBulan
+        }
+    }
+
+    val grafikFlow = remember(
+        pembayaranDao,
+        pengeluaranDao,
+        daftarBulan
+    ) {
+
+        combine(
+            daftarBulan.map { (kodeBulan, _) ->
+
+                combine(
+                    pembayaranDao.getTotalPemasukanBulanan(
+                        kodeBulan
+                    ),
+                    pengeluaranDao.getTotalPengeluaranBulanan(
+                        kodeBulan
+                    )
+                ) { pemasukan, pengeluaran ->
+
+                    pemasukan to pengeluaran
+                }
+            }
+        ) { hasil ->
+            hasil.toList()
+        }
+    }
+
+    val dataGrafik by grafikFlow.collectAsState(
+        initial = List(6) { 0L to 0L }
+    )
+
+    val months = daftarBulan.map { it.second }
+
+    val incomes = dataGrafik.map {
+        it.first / 1_000_000f
+    }
+
+    val expenses = dataGrafik.map {
+        it.second / 1_000_000f
+    }
 
     val incomeColor = Color(0xFF2878E8)
     val expenseColor = Color(0xFFF59A38)
@@ -536,11 +972,34 @@ fun FinanceChartSection() {
 
                 val chartHeight = bottom - top
                 val chartWidth = right - left
-                val maxValue = 5f
+
+                val nilaiTerbesar = maxOf(
+                    incomes.maxOrNull() ?: 0f,
+                    expenses.maxOrNull() ?: 0f
+                )
+
+                val langkah = if (nilaiTerbesar == 0f) {
+                    1f
+                } else {
+                    maxOf(
+                        0.1f,
+                        (kotlin.math.ceil(
+                            nilaiTerbesar.toDouble() * 2.0
+                        ) / 10.0).toFloat()
+                    )
+                }
+
+                val maxValue = langkah * 5f
 
                 // Garis dan angka sumbu Y
+                val formatSumbu = NumberFormat.getNumberInstance(
+                    Locale.forLanguageTag("id-ID")
+                ).apply {
+                    maximumFractionDigits = 1
+                }
+
                 for (i in 0..5) {
-                    val value = i.toFloat()
+                    val value = i * langkah
                     val y = bottom - (value / maxValue) * chartHeight
 
                     paint.color = android.graphics.Color.LTGRAY
@@ -561,7 +1020,7 @@ fun FinanceChartSection() {
                     paint.textAlign = Paint.Align.RIGHT
 
                     canvas.drawText(
-                        value.toInt().toString(),
+                        formatSumbu.format(value.toDouble()),
                         left - 8.dp.toPx(),
                         y + 4.dp.toPx(),
                         paint
@@ -570,8 +1029,8 @@ fun FinanceChartSection() {
 
                 // Grafik batang
                 val groupWidth = chartWidth / months.size
-                val barWidth = 10.dp.toPx()
-                val barGap = 4.dp.toPx()
+                val barWidth = groupWidth * 0.32f
+                val barGap = groupWidth * 0.12f
 
                 for (i in months.indices) {
                     val centerX = left + groupWidth * (i + 0.5f)
